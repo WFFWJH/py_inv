@@ -34,6 +34,7 @@ base="${infile%.*}"
 f_ll="${base}.ll"
 f_llt="${base}.llt"
 f_lltenu="${base}.lltenu"
+f_llenude="${base}.llenude"
 f_lltenude="${base}.lltenude"
 
 echo "Input file:   $infile"
@@ -44,7 +45,7 @@ echo
 
 # 1) 提取前两列到 base.ll （保留 Tab 为输出分隔符）
 echo "[1/5] Extracting first two columns -> $f_ll"
-awk -v OFS=$'\t' '{print $1, $2}' "$infile" > "$f_ll"
+awk   '{print $1, $2}' "$infile" > "$f_ll"
 echo "  -> done ($f_ll)"
 
 # 2) 用 GMT grdtrack 采样 DEM，输出 base.llt
@@ -72,14 +73,16 @@ fi
 
 # 4) 运行 SAT_look：SAT_look $PRM < base.llt > base.lltenu
 echo "[4/5] Running: SAT_look $prmfile < $f_llt > $f_lltenu"
-"$SCRIPT_DIR/SAT_look" "$prmfile" < "$f_llt" > "$f_lltenu"
+SAT_look "$prmfile" < "$f_llt" > "$f_lltenu"
 echo "  -> done ($f_lltenu)"
 
 # 5) paste base.lltenu 与 infile 的最后两列 -> base.lltenude
 echo "[5/5] Appending last two cols of $infile to $f_lltenu -> $f_lltenude"
-paste  <(tr -d '\r' < "$f_lltenu") <( tr -d '\r' < "$infile" |awk -v OFS=$'\t' '{print $(NF-1), $NF}') > "$f_lltenude"
+#paste  < "$f_lltenu" < "$infile" |awk  '{print $(NF-1), $NF}' > "$f_lltenude"
+awk '{print $(NF-1), $NF}' "$infile" | paste -d ' ' "$f_lltenu" - > "$f_lltenude"
 echo "  -> done ($f_lltenude)"
-
+# 6) llenude
+awk '{$3=""; print }' $f_lltenude > $f_llenude
 echo
 echo "All steps finished."
 echo "Outputs:"
@@ -89,5 +92,6 @@ echo "rm $f_llt"
 rm  "$f_llt"
 echo "rm  $f_lltenu"
 rm "$f_lltenu"
+echo "  $f_llenude"
 echo "  $f_lltenude"
 

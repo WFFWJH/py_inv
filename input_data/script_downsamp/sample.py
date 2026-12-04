@@ -452,7 +452,7 @@ def iter_quad_downsample(
         # 块数连续两轮不变 → 阈值已不影响结果, 早停
         if ndata == n_prev:
             stagnant += 1
-            if stagnant >= 2 and (threshold > np.max(out[:, 4]) or threshold < np.min(out[:, 4])):
+            if stagnant >= 5 and (threshold > np.max(out[:, 4]) or threshold < np.min(out[:, 4])):
                 if verbose:
                     print("块数连续不变, 提前停止")
                 break

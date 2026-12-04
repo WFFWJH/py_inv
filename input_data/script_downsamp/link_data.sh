@@ -31,6 +31,24 @@ echo "to:"
 echo "  $dst"
 echo "--------------------------"
 
+echo "Searching for a .PRM file in current directory..."
+#prmfile=$(find . -maxdepth 1 -type f -iname '*.prm' -print -quit || true)
+
+prmfile=$(find $src -maxdepth 1 -iname '*.prm' -print -quit || true)
+if [ -z "$prmfile" ]; then
+  echo "ERROR: No .PRM file found in current directory."
+  exit 5
+fi
+
+#count_prm=$(find . -maxdepth 1 -type f -iname '*.prm' | wc -l)
+count_prm=$(find $src -maxdepth 1  -iname '*.prm' | wc -l)
+if [ "$count_prm" -gt 1 ]; then
+  echo "  Warning: multiple .PRM files found; using first: $prmfile"
+else
+  echo "  Found PRM: $prmfile"
+fi
+
+
 # 遍历文件
 for f in "$src"/*.lltenude; do
     if [ -f "$f" ]; then
