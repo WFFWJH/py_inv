@@ -7,6 +7,11 @@ import argparse
 import os
 import glob
 
+DEFAULT_ORIGIN_LON = 95.33
+DEFAULT_ORIGIN_LAT = 19.61
+DEFAULT_CENTRAL_LON = 95
+
+
 def _ll2xy(xi, yi, lon_c):
     """Transverse Mercator (WGS84, k0=0.9996, x_0=5e5, y_0=0).
 
@@ -172,17 +177,21 @@ def _xy2ll(xi, yi, lon_c):
         return float(xo[0]), float(yo[0])
     return xo, yo
 
-def convert_xy2ll(data, ref):
+def convert_xy2ll(
+    data,
+    central_lon=DEFAULT_CENTRAL_LON,
+    origin_lon=DEFAULT_ORIGIN_LON,
+    origin_lat=DEFAULT_ORIGIN_LAT,
+):
     x = data[:, 0]
     y = data[:, 1]
 
-    
-    x0,y0 = _ll2xy(95.33,19.61,ref)
+    x0, y0 = _ll2xy(origin_lon, origin_lat, central_lon)
     # 平移到局部坐标
     x += x0
     y += y0
 
-    lon,lat = _xy2ll(x, y, ref)
+    lon, lat = _xy2ll(x, y, central_lon)
     data[:, 0] = lon
     data[:, 1] = lat
 #    data[:, 6] = data[:,6]/100
@@ -190,13 +199,23 @@ def convert_xy2ll(data, ref):
     return data
 
 
-def mat_to_lltenude(mat_file, out_file=None, precision=10):
+def mat_to_lltenude(
+    mat_file,
+    out_file=None,
+    precision=10,
+    *,
+    origin_lon=DEFAULT_ORIGIN_LON,
+    origin_lat=DEFAULT_ORIGIN_LAT,
+    central_lon=DEFAULT_CENTRAL_LON,
+):
     """MAT → .lltenude"""
 
     data = loadmat(mat_file)
 
     try:
-        sampled = convert_xy2ll(data['sampled_insar_data'],95)   # Nx6
+        sampled = convert_xy2ll(
+            data['sampled_insar_data'], central_lon, origin_lon, origin_lat
+        )   # Nx6
         dem_out = data['dem_out'].reshape(-1, 1)
         rms_out = data['rms_out'].reshape(-1, 1)
     except KeyError as e:
@@ -228,12 +247,17 @@ def mat_to_lltenude(mat_file, out_file=None, precision=10):
     print(f"[MAT → TXT] Saved: {out_file}")
 
 
-def convert_lonlat_to_xy(data, ref):
+def convert_lonlat_to_xy(
+    data,
+    central_lon=DEFAULT_CENTRAL_LON,
+    origin_lon=DEFAULT_ORIGIN_LON,
+    origin_lat=DEFAULT_ORIGIN_LAT,
+):
     lon = data[:, 0]
     lat = data[:, 1]
 
-    x, y = _ll2xy(lon, lat, ref)
-    x0,y0 = _ll2xy(95.33,19.61,ref)
+    x, y = _ll2xy(lon, lat, central_lon)
+    x0, y0 = _ll2xy(origin_lon, origin_lat, central_lon)
     # 平移到局部坐标
     x -= x0
     y -= y0
@@ -244,7 +268,14 @@ def convert_lonlat_to_xy(data, ref):
 
     return data
 
-def lltenude_to_mat(txt_file, out_mat=None):
+def lltenude_to_mat(
+    txt_file,
+    out_mat=None,
+    *,
+    origin_lon=DEFAULT_ORIGIN_LON,
+    origin_lat=DEFAULT_ORIGIN_LAT,
+    central_lon=DEFAULT_CENTRAL_LON,
+):
     """.lltenude → MAT"""
 
     data = np.loadtxt(txt_file)
@@ -252,7 +283,7 @@ def lltenude_to_mat(txt_file, out_mat=None):
     if data.shape[1] != 8:
         raise ValueError(f"{txt_file} must have 8 columns")
 
-    data = convert_lonlat_to_xy(data,95)
+    data = convert_lonlat_to_xy(data, central_lon, origin_lon, origin_lat)
     sampled = np.hstack([
      data[:,0:2],
      data[:,6:7],
@@ -358,16 +389,37 @@ def main4():
 
 
 if __name__ == "__main__":
-    import argparse
     parser = argparse.ArgumentParser()
 
     parser.add_argument("input_file", type=str)
     parser.add_argument("output_file", type=str)
     parser.add_argument("--mat2txt", action="store_true",
                         help="convert mat to lltenude")
+    parser.add_argument(
+        "--origin-lon",
+        type=float,
+        default=DEFAULT_ORIGIN_LON,
+        help="reference point longitude in degrees (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--origin-lat",
+        type=float,
+        default=DEFAULT_ORIGIN_LAT,
+        help="reference point latitude in degrees (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--central-lon",
+        type=float,
+        default=DEFAULT_CENTRAL_LON,
+        help="projection central longitude in degrees (default: %(default)s)",
+    )
 
     args = parser.parse_args()
 
     (mat_to_lltenude if args.mat2txt else lltenude_to_mat)(
-        args.input_file, args.output_file
+        args.input_file,
+        args.output_file,
+        origin_lon=args.origin_lon,
+        origin_lat=args.origin_lat,
+        central_lon=args.central_lon,
     )

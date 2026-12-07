@@ -57,7 +57,7 @@ echo "  -> done ($f_llt)"
 echo "[3/5] Searching for a .PRM file in current directory..."
 #prmfile=$(find . -maxdepth 1 -type f -iname '*.prm' -print -quit || true)
 
-prmfile=$(find "$search_dir" -maxdepth 1 -iname '*.prm' -print -quit || true)
+prmfile=$(find "$search_dir" -maxdepth 1 \( -type f -o -type l \) -iname '*.prm' -print | sort -V | head -n 1 || true)
 if [ -z "$prmfile" ]; then
   echo "ERROR: No .PRM file found in current directory."
   exit 5

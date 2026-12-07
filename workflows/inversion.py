@@ -72,6 +72,7 @@ class InversionParams:
     model_type: str = WorkflowConfig.model_type
     okada_backend: str = WorkflowConfig.okada_backend
     save_snapshot: bool = True
+    track_weights: Optional[Sequence[float]] = None
 
 
 @dataclass
@@ -83,8 +84,8 @@ class InversionWorkflowState:
     config: Optional[WorkflowConfig] = None
     tracks: List[str] = field(default_factory=list)
     npt: List[int] = field(default_factory=list)
-    region: Optional[np.ndarray] = None
     dtypes: List[str] = field(default_factory=list)
+    track_weights: Optional[np.ndarray] = None
     nmin: Optional[np.ndarray] = None
     nmax: Optional[np.ndarray] = None
     fault_abs: str = ""
@@ -179,6 +180,10 @@ def run_okada_inversion(params: InversionParams) -> Tuple[
     slip, rms_m, rough, ret, extras = make_fault_from_insar1(
         slip_vs, None, params.iter_step, list(params.track_paths),
         paths_type=params.paths_type,
+        track_weights=params.track_weights,
+        resampled_fit_dir=os.path.join(
+            os.path.dirname(os.path.abspath(params.output_mat)), "resampled_fits"
+        ),
         ramp_choice=params.ramp_choice,
         segment_smooth_file=params.seg_connect_file,
         intersect_smooth_file=None,
@@ -294,12 +299,12 @@ def step_load_config(
     state.fault_abs = resolve_under_root(root, cfg.fault_file)
     state.seg_file_abs = resolve_under_root(root, cfg.segment_file)
 
-    tracks, npt, region, dtypes, nmin, nmax = read_data_list(
-        resolve_under_root(root, cfg.data_list),
-        default_region=cfg.default_region,
+    tracks, npt, dtypes, track_weights, nmin, nmax = read_data_list(
+        resolve_under_root(root, cfg.data_list)
     )
-    state.tracks, state.npt, state.region = tracks, npt, region
+    state.tracks, state.npt = tracks, npt
     state.dtypes, state.nmin, state.nmax = dtypes, nmin, nmax
+    state.track_weights = track_weights
     state.ntrack = len(tracks)
     state.nseg = count_fault_segments(state.fault_abs)
 
@@ -317,8 +322,9 @@ def step_load_config(
         print("There are %d tracks of data." % state.ntrack, flush=True)
         for i, tr in enumerate(state.tracks):
             print(
-                "  track[%d] %s  npt=%s  %s  Nmin=%s Nmax=%s"
-                % (i, tr, state.npt[i], state.dtypes[i], state.nmin[i], state.nmax[i]),
+                "  track[%d] %s  npt=%s  %s  weight=%s  Nmin=%s Nmax=%s"
+                % (i, tr, state.npt[i], state.dtypes[i], track_weights[i],
+                   state.nmin[i], state.nmax[i]),
                 flush=True,
             )
     return state
@@ -390,7 +396,7 @@ def run_downsample(
         print("已跳过 downsample (假定已有 los_samp%d.mat)." % int(cfg.iter_step), flush=True)
         return
     make_insar_data(
-        state.tracks, state.npt, state.region, state.nmin, state.nmax,
+        state.tracks, state.npt, state.nmin, state.nmax,
         method="quadtree",
         lonc=cfg.lonc, latc=cfg.latc, ref_lon=cfg.ref_lon,
         fault_file=state.fault_abs, save_mat=True, save_plot=save_plot,
@@ -426,6 +432,10 @@ def invert_round(
     slip, rms, rough, ret, extras = make_fault_from_insar1(
         state.slip_vs, None, iint, state.tracks,
         paths_type=state.dtypes,
+        track_weights=state.track_weights,
+        resampled_fit_dir=os.path.join(
+            os.path.dirname(os.path.abspath(out_mat)), "resampled_fits"
+        ),
         ramp_choice=cfg.ramp_choice,
         segment_smooth_file=state.seg_file_abs,
         intersect_smooth_file=None,

@@ -406,7 +406,6 @@ def plot_insar_sample(xinsar, yinsar, zinsar, zout, xx1, xx2, yy1, yy2,
 # =====================================================================
 def make_insar_data(tracks: Sequence[str],
                     npt: Sequence[int],
-                    region: np.ndarray,
                     nmin: Sequence[int],
                     nmax: Sequence[int],
                     method: str = "quadtree",
@@ -414,19 +413,16 @@ def make_insar_data(tracks: Sequence[str],
                     latc: float = 0.0,
                     ref_lon: Optional[float] = None,
                     fault_file: Optional[str] = None,
-                    sample_area: Optional[Sequence[float]] = None,
                     save_mat: bool = True,
                     save_plot: bool = True):
     """End-to-end InSAR downsampling driver.
 
-    Parameters mirror the MATLAB make_insar_data(track, npt, region, Nmin, Nmax, ...)
-    signature. `method` is 'quadtree' or 'uniform'.
+    Each track is downsampled over its full grid. `method` is 'quadtree' or 'uniform'.
     """
     from scipy.io import savemat
 
     if ref_lon is None:
         ref_lon = lonc
-    region = np.asarray(region, dtype=np.float64).reshape(-1, 4)
     nmin = np.asarray(nmin).ravel()
     nmax = np.asarray(nmax).ravel()
 
@@ -448,25 +444,19 @@ def make_insar_data(tracks: Sequence[str],
 
     for k, track in enumerate(tracks):
         track = str(track)
-        x1, y1, z1 = read_grd(os.path.join(track, grd_file))
-        xmin, xmax, ymin, ymax = region[k]
-        ix = np.where((x1 >= xmin) & (x1 <= xmax))[0]
-        iy = np.where((y1 >= ymin) & (y1 <= ymax))[0]
-        xin = x1[ix]
-        yin = y1[iy]
-        losin = z1[np.ix_(iy, ix)]
+        xin, yin, losin = read_grd(os.path.join(track, grd_file))
 
         _, _, zdem = read_grd(os.path.join(track, "dem.grd"))
-        demin = zdem[np.ix_(iy, ix)]
+        demin = zdem
 
         _, _, ze = read_grd(os.path.join(track, "look_e.grd"))
         _, _, zn = read_grd(os.path.join(track, "look_n.grd"))
         _, _, zu = read_grd(os.path.join(track, "look_u.grd"))
-        ein = ze[np.ix_(iy, ix)]
-        nin = zn[np.ix_(iy, ix)]
-        uin = zu[np.ix_(iy, ix)]
+        ein = ze
+        nin = zn
+        uin = zu
 
-        # Write cropped grids back
+        # Write the full-track grids back
         for arr, name in ((losin, "los_ll"), (ein, "look_e"), (nin, "look_n"),
                           (uin, "look_u"), (demin, "dem")):
             write_grd(xin, yin, arr, os.path.join(track, f"{name}_{file_suffix}.grd"))

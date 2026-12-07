@@ -34,7 +34,7 @@ def load_paragram_context(config_dir=None):
 _CONTEXT_NAMES = {
     "_root", "cfg", "ref_lon", "lonc", "latc", "ref", "axis_range", "dip",
     "width", "len_top", "l_ratio", "w_ratio", "layers", "fault_file",
-    "tracks", "npt", "region", "dtypes", "nmin", "nmax", "iint", "nu",
+    "tracks", "npt", "dtypes", "nmin", "nmax", "iint", "nu",
     "fault_type", "unit_slip", "fault_segments", "slip_model", "patch_groups",
     "fault_segments_local", "layer_widths", "layer_offsets", "patch_counts",
     "patch_lengths", "patch_mappings", "track_samples", "sampled_data",

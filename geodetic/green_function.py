@@ -1,4 +1,4 @@
-"""Port of build_green_function.m (only 'insar' and 'AZO' paths; GPS skipped).
+"""Port of build_green_function.m (only 'insar', 'rng', and 'AZO' paths; GPS skipped).
 
 Returns G_raw, G, bdata_raw, bdata where:
   G_raw = [okada_green | ramp]            shape (n_obs, 2*Np + add_col)
@@ -81,7 +81,7 @@ def build_green_function(slip_model: np.ndarray,
         raise NotImplementedError("Only 'okada' model_type is supported in this Python port.")
 
     opt = option.lower()
-    if opt == "insar":
+    if opt in ("insar", "rng"):
         G_green = calc_green_insar_okada(
             slip_model, sampled, nu=nu, backend=backend,
             surface_elevation=surface_elevation,
@@ -92,7 +92,9 @@ def build_green_function(slip_model: np.ndarray,
             surface_elevation=surface_elevation,
         )
     else:
-        raise ValueError(f"Unsupported option: {option!r}; only 'insar' and 'AZO' are implemented.")
+        raise ValueError(
+            f"Unsupported option: {option!r}; expected 'insar', 'rng', or 'azo'."
+        )
 
     bdata_raw = np.asarray(sampled[:, 2], dtype=np.float64)
 

@@ -133,6 +133,7 @@ def run_combo(
     slip, rms_val, rough, ret, extras = make_fault_from_insar1(
         state.slip_vs, None, int(cfg.iter_step), state.tracks,
         paths_type=state.dtypes,
+        track_weights=state.track_weights,
         ramp_choice=cfg.ramp_choice,
         segment_smooth_file=state.seg_file_abs,
         intersect_smooth_file=None,

@@ -123,7 +123,7 @@ py-inv --start downsample --end invert2
 ```
 
 阶段执行前**总会**先加载配置与断层几何。降采样输入和逐轨道中间结果仍保存在各自数据目录；
-可用 `--output-dir` 将反演快照和主图保存到单独目录。默认输出位置保持在项目根目录。
+可用 `--output-dir` 将反演快照、主图和逐道拟合图保存到单独目录。默认输出位置保持在项目根目录。
 
 反演内核的数据流：
 
@@ -170,7 +170,6 @@ slip_model[:, 11:13]（走滑 / 倾滑）· RMS · Mw   →   .mat + PNG
 | `width` | 断层宽度（m） |
 | `len_top` | 顶部片元长度（m） |
 | `layers` | 倾向分层数 |
-| `default_region` | 数据清单缺省采样框 `xmin xmax ymin ymax` |
 | `okada_backend` | `numpy` / `numba` / `auto` |
 | `max_nfev` | 求解器最大迭代次数 |
 | `model_type` | `okada`（分层 EDCMP 模型未移植） |
@@ -180,11 +179,12 @@ slip_model[:, 11:13]（走滑 / 倾滑）· RMS · Mw   →   .mat + PNG
 每行一道：
 
 ```
-<track_path>  <npt>  [xmin xmax ymin ymax]  <type>
+<track_path>  <npt>  [type]  [weight]
 ```
 
-- `<type>` 取 `insar`（或 `rng`）或 `azo`；
-- 只给 3 列时使用 `##default_region`；
+- `<type>` 取 `insar`、`rng` 或 `azo`；`rng` 与 `insar` 使用同一 Green 函数计算，但反演时可设置独立权重；
+- 可在 `<type>` 后追加每道的权重，例如 `track 800 insar 0.5`；权重乘到该道的 Green 矩阵和数据向量，不写时默认为 `1`；
+- 未指定 `<type>` 时默认为 `insar`；
 - 同一轨道号（路径中的 `A143` / `D106` 等）共享一组 ramp 系数。
 
 ### `fault_trace.txt` — 断层迹线
@@ -224,7 +224,7 @@ input_data/data_v5_opt1/D106/
 | `py_inversion_iint0.mat` | 首次反演快照：`slip_model`、`u`、`G_last`、`GrF`、`H`、`Wb/Wl/Wr`、`bdata_sm`、`RMS_misfit`、`model_roughness`、`return_var` 等 |
 | `py_inversion_iint1.mat` | 二次反演快照（结构同上） |
 | `*_show.png` | 滑移模型三维图（叠断层迹线） |
-| `<track>/los_samp{iint}_misfit_iter{iint}.png` | 逐道 观测 / 模型 / 残差 三联图 |
+| `resampled_fits/<序号>_<轨道>_<type>_misfit_iter{iint}.png` | 集中保存的逐道观测 / 模型 / 残差三联图；目录位于反演快照输出目录下 |
 | `<track>/los_model.mat` | 该道的模型场 |
 
 `.mat` 与 `.npy` 已在 `.gitignore` 中忽略。

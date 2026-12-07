@@ -30,7 +30,6 @@ class WorkflowConfig:
     width: float = 20e3
     len_top: float = 2e3
     layers: int = 5
-    default_region: Tuple[float, float, float, float] = (95.0, 97.52, 15.17, 24.05)
     okada_backend: str = "numpy"
     max_nfev: int = 100
     model_type: str = "okada"
@@ -141,7 +140,7 @@ def load_workflow_config(
         (
             "lonc", "latc", "ref_lon", "iter_step", "iter_step2", "con",
             "dip", "ramp_choice", "w_ratio", "l_ratio", "width", "len_top",
-            "layers", "default_region", "okada_backend", "max_nfev",
+            "layers", "okada_backend", "max_nfev",
             "model_type",
         ),
         pfile,
@@ -165,14 +164,6 @@ def load_workflow_config(
 
     dip = _floats(paras, "dip") or list(base.dip)
 
-    reg = _floats(paras, "default_region")
-    if reg and len(reg) != 4:
-        raise ValueError("configpara.txt 的 ##default_region 必须恰有 4 个数值")
-    if reg:
-        default_region = (reg[0], reg[1], reg[2], reg[3])
-    else:
-        default_region = base.default_region
-
     cfg = replace(
         base,
         data_list=_first_str(files, "data_list", base.data_list),
@@ -191,14 +182,13 @@ def load_workflow_config(
         width=_optional_float(paras, "width", base.width),
         len_top=_optional_float(paras, "len_top", base.len_top),
         layers=_optional_int(paras, "layers", base.layers),
-        default_region=default_region,
         okada_backend=_first_str(paras, "okada_backend", base.okada_backend),
         max_nfev=_optional_int(paras, "max_nfev", base.max_nfev),
         model_type=_first_str(paras, "model_type", base.model_type),
     )
     numeric_values = (
         cfg.lonc, cfg.latc, cfg.ref_lon, cfg.w_ratio, cfg.l_ratio,
-        cfg.width, cfg.len_top, *cfg.dip, *cfg.default_region,
+        cfg.width, cfg.len_top, *cfg.dip,
     )
     if not np.all(np.isfinite(numeric_values)):
         raise ValueError("configpara.txt 中的坐标、几何参数和倾角必须为有限值")
@@ -208,9 +198,6 @@ def load_workflow_config(
         raise ValueError("##layers、##width 和 ##len_top 必须为正")
     if cfg.w_ratio <= 0 or cfg.l_ratio <= 0:
         raise ValueError("##w_ratio 和 ##l_ratio 必须为正")
-    xmin, xmax, ymin, ymax = cfg.default_region
-    if xmin >= xmax or ymin >= ymax:
-        raise ValueError("##default_region 必须满足 xmin < xmax 且 ymin < ymax")
     if cfg.iter_step < 0 or cfg.iter_step2 < 0 or cfg.max_nfev < 1:
         raise ValueError("迭代标记不能为负，##max_nfev 必须为正")
     if cfg.okada_backend not in ("numpy", "numba", "auto"):
@@ -226,28 +213,28 @@ def load_workflow_config(
 
 def read_data_list(
     data_list_path: str,
-    *,
-    default_region: Tuple[float, float, float, float] = (95.0, 97.52, 15.17, 24.05),
-) -> Tuple[List[str], List[int], np.ndarray, List[str], np.ndarray, np.ndarray]:
+) -> Tuple[
+    List[str], List[int], List[str], np.ndarray, np.ndarray, np.ndarray
+]:
     """
-    每行 ``track_path npt [xmin xmax ymin ymax] type``.
+    每行 ``track_path npt [type [weight]]``.
 
-    支持 2、3 或 7 列；未知类型和不完整区域会明确报错。
+    支持 2、3 或 4 列；类型缺省为 ``insar``，权重缺省为 1。
     """
     base = os.path.dirname(os.path.abspath(data_list_path))
     tracks: List[str] = []
     npt: List[int] = []
-    regions: List[Tuple[float, float, float, float]] = []
     dtypes: List[str] = []
+    weights: List[float] = []
     with open(data_list_path, "r", encoding="utf-8", errors="replace") as f:
         for line_number, raw_line in enumerate(f, start=1):
             line = raw_line.partition("#")[0].strip()
             if not line:
                 continue
             parts = line.split()
-            if len(parts) not in (2, 3, 7):
+            if len(parts) not in (2, 3, 4):
                 raise ValueError(
-                    "%s:%d: 需要 2、3 或 7 列，实际为 %d 列"
+                    "%s:%d: 需要 2、3 或 4 列，实际为 %d 列"
                     % (data_list_path, line_number, len(parts))
                 )
             tr_rel = parts[0]
@@ -262,56 +249,53 @@ def read_data_list(
                     "%s:%d: npt 必须是正整数" % (data_list_path, line_number)
                 )
             n = int(n_float)
-            if len(parts) == 7:
-                reg = (float(parts[2]), float(parts[3]), float(parts[4]), float(parts[5]))
-                dtp = parts[6].lower()
-            elif len(parts) == 3:
-                reg = default_region
+            if len(parts) in (3, 4):
                 dtp = parts[2].lower()
+                weight_token = parts[3] if len(parts) == 4 else None
             else:
-                reg = default_region
                 dtp = "insar"
-            if dtp == "rng":
-                dtp = "insar"
-            if dtp not in ("insar", "azi", "azo"):
+                weight_token = None
+            if dtp not in ("insar", "rng", "azo"):
                 raise ValueError(
-                    "%s:%d: 不支持的数据类型 %r (应为 insar/rng、azi 或 azo)"
+                    "%s:%d: 不支持的数据类型 %r (应为 insar、rng 或 azo)"
                     % (data_list_path, line_number, dtp)
                 )
-            if not np.all(np.isfinite(reg)):
+            try:
+                weight = float(weight_token) if weight_token is not None else 1.0
+            except ValueError as exc:
                 raise ValueError(
-                    "%s:%d: 区域边界必须为有限数值" % (data_list_path, line_number)
-                )
-            if reg[0] >= reg[1] or reg[2] >= reg[3]:
+                    "%s:%d: weight 必须是有限的非负数"
+                    % (data_list_path, line_number)
+                ) from exc
+            if not np.isfinite(weight) or weight < 0:
                 raise ValueError(
-                    "%s:%d: 区域必须满足 xmin < xmax 且 ymin < ymax"
+                    "%s:%d: weight 必须是有限的非负数"
                     % (data_list_path, line_number)
                 )
             tr_abs = os.path.normpath(os.path.join(base, tr_rel))
             tracks.append(tr_abs)
             npt.append(n)
-            regions.append(reg)
             dtypes.append(dtp)
+            weights.append(weight)
     if not tracks:
         raise ValueError("data_list 中无有效道: %s" % data_list_path)
-    region = np.asarray(regions, dtype=np.float64)
     nmin: List[int] = []
     nmax: List[int] = []
     for t in dtypes:
         if t == "insar":
             nmin.append(8)
             nmax.append(500)
+        elif t == "rng":
+            nmin.append(8)
+            nmax.append(500)
         elif t == "azo":
             nmin.append(2)
             nmax.append(50)
-        else:
-            nmin.append(8)
-            nmax.append(500)
     return (
         tracks,
         npt,
-        region,
         dtypes,
+        np.asarray(weights, dtype=np.float64),
         np.asarray(nmin, dtype=np.int64),
         np.asarray(nmax, dtype=np.int64),
     )

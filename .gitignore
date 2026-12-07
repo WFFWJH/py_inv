@@ -10,7 +10,7 @@ make_rms_out/*
 comsol_inversion_out/*
 dip_search_out*/
 input_data/*
-mph/*
+mphs/*
 # 保留 script_downsamp 目录
 !input_data/script_downsamp/
 !input_data/script_downsamp/**

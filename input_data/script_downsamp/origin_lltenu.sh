@@ -10,11 +10,10 @@ if [ $# -ne 1 ]; then
   usage
 fi
 
-#infile="$1"
-demfile="$1"/dem.grd
-losfile="$1"/merged.grd
+demfile="$1"/../dem.grd
+losfile="$1"/los_cut.grd
 
-search_dir="$1"
+search_dir="$1/../"
 
 # 检查 to process 文件
 if [ ! -f "$losfile" ]; then
@@ -30,7 +29,6 @@ if [ ! -f "$demfile" ]; then
 fi
 
 # base name without last extension
-#base="${infile%.*}"
 basename=$( basename $losfile )
 
 base="${basename%.*}"
@@ -49,15 +47,16 @@ echo "Will create:  $f_ll, $f_llt, $f_lltenu, $f_lltenud"
 echo
 
 # 0) cut the pixels near fault
-gmt grd2xyz $losfile -s > tmp
-gmt select -Lfault+d0.005k -Il tmp > $f_lld
-gmt xyz2grd $f_lld -R$losfile -Glos_clean_detrend.grd
+#gmt grd2xyz $losfile -s > tmp
+#gmt select -Lfault+d0.005k -Il tmp > $f_lld
+#gmt xyz2grd $f_lld -R$losfile -Glos_clean_detrend.grd
 
+gmt grd2xyz $losfile -s > $f_lld
 
 # 1) 提取前两列到 base.ll （保留 Tab 为输出分隔符）
 echo "[1/5] Extracting first two columns -> $f_ll"
-#awk -v OFS=$'\t' '{print $1, $2}' "$infile" > "$f_ll"
-awk '{print $1,$2}' $f_lld >  $f_ll
+awk -v OFS=$'\t' '{print $1, $2}' "$f_lld" > "$f_ll"
+#awk '{print $1,$2}' $f_lld >  $f_ll
 echo "  -> done ($f_ll)"
 
 # 2) 用 GMT grdtrack 采样 DEM，输出 base.llt
@@ -101,11 +100,9 @@ echo "  -> done ($f_lltenud)"
 echo
 echo "All steps finished."
 echo "Outputs:"
-echo "rm  $f_ll"
-rm "$f_ll"
-echo "rm $f_llt"
-#rm  "$f_llt"
+echo "rm  $f_ll $f_lld $f_llt"
+rm "$f_ll" "$f_lld" "$f_llt"
 echo "rm  $f_lltenu"
-#rm "$f_lltenu"
+rm "$f_lltenu"
 echo "  $f_lltenud"
 

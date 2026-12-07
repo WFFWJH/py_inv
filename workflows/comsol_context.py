@@ -114,7 +114,6 @@ def _load_context(root: str) -> SimpleNamespace:
         fault_file=fault_file,
         tracks=state.tracks,
         npt=state.npt,
-        region=state.region,
         dtypes=state.dtypes,
         nmin=state.nmin,
         nmax=state.nmax,

@@ -22,7 +22,7 @@ class GreenFunctionOptionsTests(unittest.TestCase):
         }
         self.green = np.array([[3.0], [6.0]])
 
-    def build(self, **options):
+    def build(self, option="insar", **options):
         with (
             patch("geodetic.green_function.loadmat", return_value=self.data),
             patch(
@@ -31,9 +31,13 @@ class GreenFunctionOptionsTests(unittest.TestCase):
             ) as calc_green,
         ):
             result = build_green_function(
-                np.zeros((1, 13)), "track.mat", "insar", "none", **options
+                np.zeros((1, 13)), "track.mat", option, "none", **options
             )
         return result, calc_green
+
+    def test_rng_uses_the_insar_green_function(self):
+        _, calc_green = self.build(option="rng")
+        calc_green.assert_called_once()
 
     def test_default_preserves_uniform_weights_and_zero_surface_elevation(self):
         (raw, weighted, data_raw, data_weighted), calc_green = self.build()

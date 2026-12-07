@@ -1,6 +1,6 @@
 ############# 路径配置 (按 ##key 读取) #################
 ##data_list
-# 每行: track_path npt [xmin xmax ymin ymax] type
+# 每行: track_path npt [type] [weight]
 datav0.list
 ##fault_file
 # lon1 lat1 lon2 lat2, 每行一段

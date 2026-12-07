@@ -442,9 +442,6 @@ def show_slip_model(
     fault: Optional[Union[str, os.PathLike]] = None,
     fault_file: Optional[Union[str, os.PathLike]] = None,
     seismic: Optional[Union[str, os.PathLike]] = None,
-    slon: float = 95.936,
-    slat: float = 22.011,
-    sdepth: float = -10.0,
     title: str = "slip model",
     out_path: Optional[Union[str, os.PathLike]] = None,
     show: bool = True,
@@ -460,7 +457,7 @@ def show_slip_model(
     color_label: Optional[str] = None,
     symmetric: bool = False,
 ) -> Any:
-    """绘制 3D 断面块体 + 滑移箭矢; 可选震中、地震目录与断层迹线.
+    """绘制 3D 断层块体 + 滑移箭矢; 可选地震目录与断层迹线.
 
     ref_lon, lonc, latc
         投影原点. 三者都不给时自动从 ``configpara.txt`` 读取
@@ -471,6 +468,9 @@ def show_slip_model(
         须配合 apply_axis_range=True 才生效.
     apply_axis_range
         True 时使用 axis_range; False(默认) 由数据自动定范围.
+    seismic
+        可选地震目录 .mat 文件; 至少包含一个 Nx3 数组, 列为经度、纬度、深度.
+        仅提供此参数时绘制目录中的地震点.
     show_slip_arrows
         Initial visibility of slip-direction arrows (center origin, strike+dip vector,
         length scaled to plot size by slip magnitude).
@@ -628,9 +628,7 @@ def show_slip_model(
     cb.outline.set_edgecolor("#cccccc")
     cb.set_label(color_label or "slip (m)", fontsize=9.5, labelpad=5)
 
-    xs, ys = _ll_to_km(slon, slat, ref_lon, x0_ref, y0_ref)
-    ax.scatter([float(xs)], [float(ys)], [sdepth], c="r", s=100, marker="*", edgecolors="k", zorder=5)
-    limit_extras = [(xs, ys, np.array([sdepth]))]
+    limit_extras = []
 
     if seismic is not None:
         d = loadmat(str(seismic))
@@ -686,7 +684,7 @@ def show_slip_model(
     # 方式 A (推荐手动调): apply_axis_range=True, 填 axis_range 六个 km 值
     #   例 (InversionExample.m): [50, 150, -180, 350, -20, 0]
     #       x: 50~150 km (Easting),  y: -180~350 km (Northing),  z: -20~0 km (深度)
-    # 方式 B (默认): apply_axis_range=False, 由块体顶点 + 震中 + 断层迹线自动算范围
+    # 方式 B (默认): apply_axis_range=False, 由块体顶点 + 地震目录 + 断层迹线自动算范围
     #   想稍微放大/缩小自动框: 改 _set_3d_limits(..., margin=0.04) 里的 margin
     if apply_axis_range and axis_range is not None and len(axis_range) >= 6:
         ax.set_xlim(axis_range[0], axis_range[1])   # Easting (km)

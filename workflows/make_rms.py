@@ -284,7 +284,6 @@ def _fault_segments_km(
 def resolve_track_files(
     config_dir: str,
     data_list: str,
-    default_region: Tuple[float, float, float, float],
     iint: int,
     tracks_override: Optional[Sequence[str]] = None,
 ) -> List[Dict[str, Any]]:
@@ -296,9 +295,7 @@ def resolve_track_files(
 
     data_list_abs = data_list if os.path.isabs(data_list) \
         else os.path.join(config_dir, data_list)
-    tracks, _, _, dtypes, _, _ = read_data_list(
-        data_list_abs, default_region=default_region,
-    )
+    tracks, _, dtypes, _, _, _ = read_data_list(data_list_abs)
     if tracks_override is not None:
         if len(tracks_override) != len(dtypes):
             raise ValueError(
@@ -589,7 +586,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         track_files: List[Dict[str, Any]] = []
         try:
             track_files = resolve_track_files(
-                args.config_dir, cfg.data_list, cfg.default_region, iint,
+                args.config_dir, cfg.data_list, iint,
                 tracks_override=override,
             )
             row_err = _check_track_rows(track_files, snap["GrF"].shape[0], iint)

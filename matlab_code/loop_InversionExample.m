@@ -94,17 +94,13 @@ end
 disp(['There are ',num2str(ntrack),' tracks of data.']);
 fclose(fid);
 
-% read txt file again to find those tracks and specify each sample regions
+% read txt file again to find those tracks
 track = cell(ntrack,1);   
 npt = zeros(ntrack,1);  
-region = zeros(ntrack,4);
 data_types = cell(ntrack,1); 
 Nmin = zeros(ntrack,1);
 Nmax = zeros(ntrack,1);
 
-for ii = 1:ntrack
-    region(ii,:) = [95 97.52 15.17 24.05];
-end
 fid = fopen(data_list);
 tmp_txt = fgetl(fid);
 count = 0;
@@ -113,10 +109,11 @@ while tmp_txt ~= -1
     strs = strsplit(tmp_txt);
     track(count) = cellstr(strs{1});
     npt(count) = str2double(strs{2});
-    num_of_strs = size(strs,2);
-    % replaced by the region defined in the data_list
-    if num_of_strs >= 6, region(count,:) = str2double(strs(3:6)); end   
-    data_types(count) = cellstr(strs{7});
+    if numel(strs) >= 3
+        data_types(count) = cellstr(strs{3});
+    else
+        data_types(count) = {'insar'};
+    end
     tmp_txt = fgetl(fid);
 end
 fclose(fid);
@@ -163,7 +160,7 @@ save("60-150free.mat","vars");
 profile off
 profile viewer
 %% Step 3: apply quad-tree sampling to all detrended data 
-make_insar_data(track,npt,region,Nmin,Nmax,'method','quadtree','fault',fault_file,'lonc',lonc,'latc',latc,'ref_lon',ref_lon);
+make_insar_data(track,npt,Nmin,Nmax,'method','quadtree','fault',fault_file,'lonc',lonc,'latc',latc,'ref_lon',ref_lon);
 %% Step 4: Build the fault geometry
 % slip_model_vs = load_fault_one_plane(fault_file,'dip_change_id',dip_change_id,'dip',dip_angle,'lonc',lonc,'latc',latc,'ref_lon',ref_lon,...
 %     'width',20e3,'len_top',1e3,'layers',5);

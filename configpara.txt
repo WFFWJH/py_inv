@@ -36,9 +36,6 @@ qu_ramp_7
 2000
 ##layers
 5
-##default_region
-# data_list 缺省采样框: xmin xmax ymin ymax
-95.0 97.52 15.17 24.05
 ##okada_backend
 numpy
 ##max_nfev

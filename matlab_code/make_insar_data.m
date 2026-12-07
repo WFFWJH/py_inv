@@ -1,7 +1,7 @@
-function make_insar_data(track,npt,region,Nmin,Nmax,varargin)
+function make_insar_data(track,npt,Nmin,Nmax,varargin)
 % downsample the insar data
 % the data_list should be in the form: 
-% path to data_file : number of points sampled : region size(optional)
+% path to data_file : number of points sampled : data type [weight]
 % the script could apply uniform or quad-tree sampling based on curvature
 % the varargin options:
 % XY origin of UTM: lon_eq/lat_eq
@@ -21,11 +21,6 @@ if ~isempty(varargin)
                     lat_eq = varargin{CC*2};
                 case 'fault'
                     fault_file = varargin{CC*2};
-                case 'area'
-                    sample_area = varargin{CC*2};
-                    if length(sample_area) ~= 4
-                        error('There is something wrong with the input area!');
-                    end
                 case 'ref_lon'
                     ref_lon = varargin{CC*2};
             end
@@ -44,46 +39,6 @@ else
     file_suffix = 'uniform';
 end
 
-% %% to find how many tracks of data
-% fid = fopen(data_list);
-% tmp_txt = fgetl(fid);
-% ntrack = 0;
-% while tmp_txt ~= -1
-%     ntrack = ntrack + 1;
-%     tmp_txt = fgetl(fid);
-% end
-% disp(['There are ',num2str(ntrack),' tracks of data using ',METHOD,' sampling strategy.']);
-% fclose(fid);
-% 
-% %%  read txt file again to find those tracks and specify each sample regions
-% track = cell(ntrack,1);   npt = zeros(ntrack,1);  region = zeros(ntrack,4); 
-% for ii = 1:ntrack
-%     region(ii,:) = sample_area;
-% end
-% fid = fopen(data_list);
-% tmp_txt = fgetl(fid);
-% count = 0;
-% while tmp_txt ~= -1
-%     count = count + 1;
-%     strs = strsplit(tmp_txt);
-%     track(count) = cellstr(strs{1});
-%     npt(count) = str2double(strs{2});
-%     num_of_strs = size(strs,2);
-%     % replaced by the region defined in the data_list
-%     if num_of_strs >= 6, region(count,:) = str2num(char(strs{3:6})); end   
-%     tmp_txt = fgetl(fid);
-% end
-% fclose(fid);
-
-% region(1,:) = [-118.8 -116 34.3 36.9];       % S1A/ASC64
-% region(2,:) = [-118.8 -116 34.3 36.9];       % S1A/DES71
-% region(3,:) = [-117.95 -116.60 35.2 36.3];   % ALOS-2/A065
-% region(4,:) = [-118.3 -116.7 35.2 36.3];     % ALOS-2/A066
-% region(5,:) = [-118.3 -116.7 35.2 36.3];     % ASC64/offsets
-% region(6,:) = [-118.3 -116.7 35.2 36.3];     % DES71/offsets
-% region(7,:) = [-118.3 -116.7 35.2 36.3];     % CSK/ASC/offsets
-% region(8,:) = [-118.3 -116.7 35.2 36.3];     % CSK/DES/offsets
-
 %% Do sampling
 % sigma=zeros(ntrack,1);
 % L=zeros(ntrack,1);
@@ -92,7 +47,9 @@ end
 for k=1:numel(track)
     this_track=track{k};
     [x1,y1,z1]=grdread2([this_track,'/',grd_file]);  % all data in CM unit
-    los_this_track = z1;
+    xin=x1;
+    yin=y1;
+    losin=z1;
 
 %    los_noise=los_this_track_new(indx_out); %pixels used to estimate the covariance
 %    [rr{k},vv{k},this_sig,this_L]=get_insar_varigram(xnoise,ynoise,double(los_noise),100,50e3,1000,2e6);
@@ -115,28 +72,17 @@ for k=1:numel(track)
     
     this_npt=npt(k);
     
-    xmin=region(k,1);
-    xmax=region(k,2);
-    ymin=region(k,3);
-    ymax=region(k,4);
-    
-    indx_x=find(x1>=xmin & x1<=xmax);
-    indx_y=find(y1>=ymin & y1<=ymax);
-    xin=x1(indx_x);
-    yin=y1(indx_y);
-    losin=los_this_track(indx_y,indx_x);
-    
     [~,~,zdem] = grdread2([this_track,'/dem.grd']);
-    demin = zdem(indx_y,indx_x);
+    demin = zdem;
     clear xdem ydem
     
     % make sure the grid size of looking angle same with phase (without multi-looking)
     [~,~,ze]=grdread2([this_track,'/look_e.grd']);
     [~,~,zn]=grdread2([this_track,'/look_n.grd']);
     [~,~,zu]=grdread2([this_track,'/look_u.grd']);
-    ein=ze(indx_y,indx_x);
-    nin=zn(indx_y,indx_x);
-    uin=zu(indx_y,indx_x);
+    ein=ze;
+    nin=zn;
+    uin=zu;
     clear x1 y1 ze zn zu
 %
 %     [lon_out,lat_out,los_out]=multi_look(x1,y1,los_this_track_new,5,5);

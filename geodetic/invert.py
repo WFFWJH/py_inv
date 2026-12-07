@@ -139,9 +139,11 @@ def make_fault_from_insar1(slip_model_vs: np.ndarray,
                            tracks: Sequence[str],
                            paths_type: Sequence[str],
                            *,
+                           track_weights: Optional[Sequence[float]] = None,
                            smoothness: float = 1.0,
-                           alos_ratio: float = 1.0,   # beta -- weight for AZI
-                           rng_ratio: float = 0.8,    # alpha -- weight for LOS
+                           insar_ratio: float = 1.0,  # Global multiplier for InSAR/LOS
+                           rng_ratio: float = 1.0,     # Global multiplier for range data
+                           azi_ratio: float = 0.8,     # Global multiplier for AZO
                            segment_smooth_file: Optional[str] = None,
                            intersect_smooth_file: Optional[str] = None,
                            shallow_dip_id: Optional[List[int]] = None,
@@ -156,10 +158,11 @@ def make_fault_from_insar1(slip_model_vs: np.ndarray,
                            backend: str = "auto",
                            use_rms_weight: bool = False,
                            use_topography: bool = False,
-               save_greens_path: Optional[str] = None,
-               max_nfev: int = 100,
-               verbose: bool = True,
-               plot_resampled_fits: bool = True,
+                           save_greens_path: Optional[str] = None,
+                           resampled_fit_dir: Optional[str] = None,
+                           max_nfev: int = 100,
+                           verbose: bool = True,
+                           plot_resampled_fits: bool = True,
                ) -> Tuple[np.ndarray, float, float, np.ndarray, dict]:
     """Run a single linear inversion step.
 
@@ -177,10 +180,13 @@ def make_fault_from_insar1(slip_model_vs: np.ndarray,
         Intermediate matrices useful for verification against MATLAB.
     plot_resampled_fits
         若 True 且 ``iter_step==1`` (与 ``make_fault_from_insar1.m`` 中 ``iint==1`` 一致), 对每道分别调用
-        ``plot_insar_model_resampled`` 写出三合一图与 ``los_model.mat``。
+        ``plot_insar_model_resampled`` 将三合一图集中保存到 ``resampled_fit_dir``。
+    resampled_fit_dir
+        拟合图统一输出目录；未指定时保存到当前工作目录下的 ``resampled_fits``。
     """
-    alpha = float(rng_ratio)
-    beta = float(alos_ratio)
+    insar_weight = float(insar_ratio)
+    rng_weight = float(rng_ratio)
+    azo_weight = float(azi_ratio)
     lam = float(smoothness)
     ramp_choice = (ramp_choice or "none").lower()
 
@@ -203,6 +209,19 @@ def make_fault_from_insar1(slip_model_vs: np.ndarray,
     bd_raw_list: List[np.ndarray] = []
     bd_list: List[np.ndarray] = []
     labels_tracks = np.zeros(len(tracks), dtype=int)
+    if track_weights is None:
+        weights = np.ones(len(tracks), dtype=np.float64)
+    else:
+        weights = np.asarray(track_weights, dtype=np.float64)
+        if (
+            weights.ndim != 1
+            or weights.size != len(tracks)
+            or not np.all(np.isfinite(weights))
+            or np.any(weights < 0.0)
+        ):
+            raise ValueError(
+                "track_weights must contain one finite non-negative value per track"
+            )
 
     for i, trk in enumerate(tracks):
         fname = os.path.join(trk, f"los_samp{iint}.mat")
@@ -215,18 +234,28 @@ def make_fault_from_insar1(slip_model_vs: np.ndarray,
             use_topography=use_topography,
         )
 
-        if dtype == "azo":
-            G_raw *= beta
-            G *= beta
-            bd_raw *= beta
-            bd *= beta
-        elif dtype == "insar":
-            G_raw *= alpha
-            G *= alpha
-            bd_raw *= alpha
-            bd *= alpha
+        if dtype == "insar":
+            G_raw *= insar_weight
+            G *= insar_weight
+            bd_raw *= insar_weight
+            bd *= insar_weight
+        elif dtype == "rng":
+            G_raw *= rng_weight
+            G *= rng_weight
+            bd_raw *= rng_weight
+            bd *= rng_weight
+        elif dtype == "azo":
+            G_raw *= azo_weight
+            G *= azo_weight
+            bd_raw *= azo_weight
+            bd *= azo_weight
         else:
             raise ValueError(f"Unknown path type: {dtype}")
+
+        G_raw *= weights[i]
+        G *= weights[i]
+        bd_raw *= weights[i]
+        bd *= weights[i]
 
         G_raw_list.append(G_raw)
         G_list.append(G)
@@ -349,11 +378,27 @@ def make_fault_from_insar1(slip_model_vs: np.ndarray,
     )
 
     if  plot_resampled_fits and len(G_raw_ramp) > 0:
+        fit_dir = os.path.abspath(
+            resampled_fit_dir or os.path.join(os.getcwd(), "resampled_fits")
+        )
+        os.makedirs(fit_dir, exist_ok=True)
         rlon = float(ref_lon) if ref_lon is not None else 95.0
         lnc = float(lonc) if lonc is not None else 95.33
         ltc = float(latc) if latc is not None else 19.61
         for i, trk in enumerate(tracks):
             fname = os.path.join(str(trk), f"los_samp{iint}.mat")
+            track_name = "_".join(
+                name for name in (
+                    os.path.basename(os.path.dirname(os.path.normpath(trk))),
+                    os.path.basename(os.path.normpath(trk)),
+                )
+                if name
+            )
+            track_name = re.sub(r"[^A-Za-z0-9._-]+", "_", track_name)
+            out_figure = os.path.join(
+                fit_dir,
+                f"{i + 1:02d}_{track_name}_{paths_type[i]}_misfit_iter{iint}.png",
+            )
             insar_model_i = np.asarray(G_raw_ramp[i] @ u, dtype=np.float64).ravel()
             try:
                 out_png = plot_insar_model_resampled(
@@ -367,6 +412,7 @@ def make_fault_from_insar1(slip_model_vs: np.ndarray,
                     ref_lon=rlon,
                     lonc=lnc,
                     latc=ltc,
+                    out_figure=out_figure,
                     show=False,
                 )
             except Exception as e:  # noqa: BLE001
